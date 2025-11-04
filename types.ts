@@ -52,3 +52,15 @@ export interface ModalState {
 }
 
 export type Currency = 'USD' | 'EUR' | 'BS';
+
+export interface BudgetData {
+  incomes: Income[];
+  bills: Bill[];
+  variableExpenseCategories: VariableExpenseCategory[];
+  variableExpenses: VariableExpense[];
+  savingGoals: SavingGoal[];
+}
+
+export interface AllBudgetData {
+  [month: string]: BudgetData;
+}
