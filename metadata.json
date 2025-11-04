@@ -1,0 +1,5 @@
+{
+  "name": "Personal Budget Tracker",
+  "description": "A financial tool to manage your monthly income and expenses, inspired by a detailed budget spreadsheet. Track spending, savings, and see your financial health at a glance with interactive charts and tables.",
+  "requestFramePermissions": []
+}
