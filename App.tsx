@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { GoogleGenAI, Chat } from "@google/genai";
 import {
   Income,
   Bill,
@@ -11,6 +12,7 @@ import {
   Currency,
   BudgetData,
   AllBudgetData,
+  Message,
 } from './types';
 import {
   initialIncomes,
@@ -23,6 +25,7 @@ import {
   TrashIcon,
   CloseIcon,
   SettingsIcon,
+  SparklesIcon,
 } from './constants';
 
 const translations = {
@@ -83,6 +86,16 @@ const translations = {
     month: 'Month',
     settings: 'Settings',
     darkMode: 'Dark Mode',
+    financialOverview: 'Financial Overview',
+    financialAssistant: 'Financial Assistant',
+    analyzingFinances: 'Analyzing your finances...',
+    askAQuestion: 'Ask a question...',
+    send: 'Send',
+    q1: 'Which category has the most spending?',
+    q2: 'How can I reduce expenses?',
+    q3: 'Summarize my financial health',
+    initialAnalysisError: 'There was an error generating the initial analysis. Please try again.',
+    analysisError: 'Sorry, I couldn\'t process your question. Please try again.',
   },
   es: {
     mainTitle: 'Presupuesto Mensual',
@@ -141,6 +154,16 @@ const translations = {
     month: 'Mes',
     settings: 'Ajustes',
     darkMode: 'Modo Oscuro',
+    financialOverview: 'Visión General Financiera',
+    financialAssistant: 'Asistente Financiero',
+    analyzingFinances: 'Analizando tus finanzas...',
+    askAQuestion: 'Haz una pregunta...',
+    send: 'Enviar',
+    q1: '¿En qué categoría gasto más?',
+    q2: '¿Cómo puedo reducir gastos?',
+    q3: 'Resumen de mi salud financiera',
+    initialAnalysisError: 'Hubo un error al generar el análisis inicial. Por favor, intenta de nuevo.',
+    analysisError: 'Lo siento, no pude procesar tu pregunta. Intenta de nuevo.',
   }
 };
 
@@ -306,6 +329,99 @@ const SettingsModal = ({ t, settings, onUpdate, onClose }: { t: any, settings: a
     );
 };
 
+const FinancialAssistantModal = ({ isOpen, onClose, conversation, isLoading, onSendMessage, t }) => {
+    const [input, setInput] = useState('');
+    const messagesEndRef = useRef(null);
+
+    const scrollToBottom = () => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+
+    useEffect(scrollToBottom, [conversation, isLoading]);
+    
+    const handleSend = () => {
+        if (input.trim()) {
+            onSendMessage(input.trim());
+            setInput('');
+        }
+    };
+
+    const QuickQuestionButton = ({ question }) => (
+        <button 
+            onClick={() => onSendMessage(question)}
+            className="text-sm text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/50 rounded-full px-3 py-1 hover:bg-blue-200 dark:hover:bg-blue-800/50 transition-colors"
+        >
+            {question}
+        </button>
+    );
+
+    return (
+        <div className={`fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4 transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl h-[80vh] flex flex-col">
+                <div className="p-4 border-b dark:border-gray-700 flex justify-between items-center">
+                    <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+                        <SparklesIcon /> {t.financialAssistant}
+                    </h2>
+                    <button onClick={onClose} className="text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"><CloseIcon /></button>
+                </div>
+
+                <div className="flex-1 p-6 overflow-y-auto space-y-4">
+                    {conversation.map((msg, index) => (
+                        <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                            <div className={`max-w-lg p-3 rounded-lg ${msg.role === 'user' ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
+                                <div className="whitespace-pre-wrap">{msg.content}</div>
+                            </div>
+                        </div>
+                    ))}
+                    {isLoading && conversation.length === 0 && (
+                        <div className="flex justify-center items-center h-full">
+                            <div className="text-center text-gray-500 dark:text-gray-400">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-2"></div>
+                                <p>{t.analyzingFinances}</p>
+                            </div>
+                        </div>
+                    )}
+                    {isLoading && conversation.length > 0 && (
+                        <div className="flex justify-start">
+                             <div className="max-w-lg p-3 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
+                                <div className="flex items-center space-x-2">
+                                    <div className="w-2 h-2 bg-gray-500 rounded-full animate-pulse"></div>
+                                    <div className="w-2 h-2 bg-gray-500 rounded-full animate-pulse delay-75"></div>
+                                    <div className="w-2 h-2 bg-gray-500 rounded-full animate-pulse delay-150"></div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                </div>
+                
+                {!isLoading && conversation.length < 2 && (
+                    <div className="p-4 border-t dark:border-gray-700 flex flex-wrap gap-2 justify-center">
+                        <QuickQuestionButton question={t.q1} />
+                        <QuickQuestionButton question={t.q2} />
+                        <QuickQuestionButton question={t.q3} />
+                    </div>
+                )}
+
+                <div className="p-4 border-t dark:border-gray-700">
+                    <div className="flex space-x-2">
+                        <input
+                            type="text"
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                            placeholder={t.askAQuestion}
+                            className="flex-1 p-2 border border-gray-300 rounded-md bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                            disabled={isLoading}
+                        />
+                        <button onClick={handleSend} className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-blue-400" disabled={isLoading}>{t.send}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const App = () => {
   const [allData, setAllData] = useState<AllBudgetData>(initialData);
   const [currentMonth, setCurrentMonth] = useState('DEMO');
@@ -316,8 +432,25 @@ const App = () => {
   
   const [modalState, setModalState] = useState<ModalState>({ isOpen: false, type: null, mode: 'add', data: null });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [isAssistantLoading, setIsAssistantLoading] = useState(false);
+  const [conversation, setConversation] = useState<Message[]>([]);
+  const [chatSession, setChatSession] = useState<Chat | null>(null);
 
-  // Load settings and data from localStorage on initial render
+  const [rechartsLoaded, setRechartsLoaded] = useState(!!(window as any).Recharts);
+
+  useEffect(() => {
+    if (rechartsLoaded) return;
+    const intervalId = setInterval(() => {
+        if ((window as any).Recharts) {
+            setRechartsLoaded(true);
+            clearInterval(intervalId);
+        }
+    }, 100);
+    return () => clearInterval(intervalId);
+  }, [rechartsLoaded]);
+
   useEffect(() => {
     try {
       const savedData = localStorage.getItem('budgetAppData');
@@ -333,11 +466,10 @@ const App = () => {
       }
     } catch (error) {
         console.error("Failed to parse from localStorage", error);
-        setAllData(initialData); // Reset to default if data is corrupt
+        setAllData(initialData);
     }
   }, []);
 
-  // Save settings and data to localStorage whenever they change
   useEffect(() => {
     localStorage.setItem('budgetAppData', JSON.stringify(allData));
     const settings = { language, currency, darkMode, month: currentMonth };
@@ -371,14 +503,21 @@ const App = () => {
     const locale = language === 'es' ? 'es-ES' : 'en-US';
     return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount);
   }, [currency, language]);
+
+  const variableCategoryTotals = useMemo(() => {
+    return currentData.variableExpenseCategories.map(cat => {
+        const spent = currentData.variableExpenses.filter(exp => exp.category === cat.name).reduce((sum, item) => sum + item.amount, 0);
+        return { ...cat, spent, remaining: cat.expected - spent };
+    })
+  }, [currentData.variableExpenseCategories, currentData.variableExpenses]);
   
   const totals = useMemo(() => {
-    const { incomes, bills, variableExpenseCategories, variableExpenses, savingGoals } = currentData;
+    const { incomes, bills, variableExpenses, savingGoals } = currentData;
     const totalExpectedIncome = incomes.reduce((sum, item) => sum + item.expected, 0);
     const totalRealIncome = incomes.reduce((sum, item) => sum + item.real, 0);
     const totalExpectedBills = bills.reduce((sum, item) => sum + item.expected, 0);
     const totalRealBills = bills.reduce((sum, item) => sum + item.real, 0);
-    const totalExpectedVariable = variableExpenseCategories.reduce((sum, item) => sum + item.expected, 0);
+    const totalExpectedVariable = variableCategoryTotals.reduce((sum, item) => sum + item.expected, 0);
     const totalRealVariable = variableExpenses.reduce((sum, item) => sum + item.amount, 0);
     const totalExpectedSavings = savingGoals.reduce((sum, item) => sum + item.expected, 0);
     const totalRealSavings = savingGoals.reduce((sum, item) => sum + item.real, 0);
@@ -388,48 +527,32 @@ const App = () => {
     const realBalance = totalRealIncome - totalRealExpenses;
 
     return { totalExpectedIncome, totalRealIncome, totalExpectedExpenses, totalRealExpenses, expectedBalance, realBalance, totalRealVariable, totalExpectedVariable };
-  }, [currentData]);
+  }, [currentData, variableCategoryTotals]);
 
-  const variableCategoryTotals = useMemo(() => {
-    return currentData.variableExpenseCategories.map(cat => {
-        const spent = currentData.variableExpenses.filter(exp => exp.category === cat.name).reduce((sum, item) => sum + item.amount, 0);
-        return { ...cat, spent, remaining: cat.expected - spent };
-    })
-  }, [currentData.variableExpenseCategories, currentData.variableExpenses]);
+  const chartData = useMemo(() => [
+    { name: t.summaryIncome, [t.planned]: totals.totalExpectedIncome, Real: totals.totalRealIncome },
+    { name: t.summaryExpenses, [t.planned]: totals.totalExpectedExpenses, Real: totals.totalRealExpenses },
+  ], [totals, t]);
 
-  const handleOpenModal = (type: EntryType, mode: 'add' | 'edit' = 'add', data: Entry | null = null) => {
-    setModalState({ isOpen: true, type, mode, data });
-  };
+  const handleOpenModal = (type: EntryType, mode: 'add' | 'edit' = 'add', data: Entry | null = null) => setModalState({ isOpen: true, type, mode, data });
   const handleCloseModal = () => setModalState({ isOpen: false, type: null, mode: 'add', data: null });
 
   const handleSave = (formData: any) => {
     const { type, mode, data } = modalState;
     if (!type) return;
-
     const id = mode === 'add' ? `${type}-${Date.now()}` : data!.id;
+    setAllData(prev => ({ ...prev, [currentMonth]: { ...(prev[currentMonth] || blankMonthData), [`${type}s`]: mode === 'add' ? [...prev[currentMonth][`${type}s`], { ...formData, id }] : prev[currentMonth][`${type}s`].map(i => i.id === id ? { ...formData, id } : i) } }));
     
     setAllData(prevAllData => {
         const newMonthData = { ...(prevAllData[currentMonth] || blankMonthData) };
         const newEntry = { ...formData, id };
-
         switch (type) {
-            case 'income':
-                newMonthData.incomes = mode === 'add' ? [...newMonthData.incomes, newEntry] : newMonthData.incomes.map(i => i.id === id ? newEntry : i);
-                break;
-            case 'bill':
-                newMonthData.bills = mode === 'add' ? [...newMonthData.bills, newEntry] : newMonthData.bills.map(b => b.id === id ? newEntry : b);
-                break;
-            case 'variableCategory':
-                 newMonthData.variableExpenseCategories = mode === 'add' ? [...newMonthData.variableExpenseCategories, newEntry] : newMonthData.variableExpenseCategories.map(vc => vc.id === id ? newEntry : vc);
-                break;
-            case 'variableExpense':
-                 newMonthData.variableExpenses = mode === 'add' ? [...newMonthData.variableExpenses, newEntry] : newMonthData.variableExpenses.map(ve => ve.id === id ? newEntry : ve);
-                break;
-            case 'savingGoal':
-                 newMonthData.savingGoals = mode === 'add' ? [...newMonthData.savingGoals, newEntry] : newMonthData.savingGoals.map(sg => sg.id === id ? newEntry : sg);
-                break;
+            case 'income': newMonthData.incomes = mode === 'add' ? [...newMonthData.incomes, newEntry] : newMonthData.incomes.map(i => i.id === id ? newEntry : i); break;
+            case 'bill': newMonthData.bills = mode === 'add' ? [...newMonthData.bills, newEntry] : newMonthData.bills.map(b => b.id === id ? newEntry : b); break;
+            case 'variableCategory': newMonthData.variableExpenseCategories = mode === 'add' ? [...newMonthData.variableExpenseCategories, newEntry] : newMonthData.variableExpenseCategories.map(vc => vc.id === id ? newEntry : vc); break;
+            case 'variableExpense': newMonthData.variableExpenses = mode === 'add' ? [...newMonthData.variableExpenses, newEntry] : newMonthData.variableExpenses.map(ve => ve.id === id ? newEntry : ve); break;
+            case 'savingGoal': newMonthData.savingGoals = mode === 'add' ? [...newMonthData.savingGoals, newEntry] : newMonthData.savingGoals.map(sg => sg.id === id ? newEntry : sg); break;
         }
-
         return { ...prevAllData, [currentMonth]: newMonthData };
     });
     handleCloseModal();
@@ -455,6 +578,76 @@ const App = () => {
     if (key === 'currency') setCurrency(value);
     if (key === 'darkMode') setDarkMode(value);
   };
+  
+  const generateInitialPrompt = () => {
+    const summary = `- Ingresos Planificados: ${formatCurrency(totals.totalExpectedIncome)}\n- Ingresos Reales: ${formatCurrency(totals.totalRealIncome)}\n- Gastos Planificados: ${formatCurrency(totals.totalExpectedExpenses)}\n- Gastos Reales: ${formatCurrency(totals.totalRealExpenses)}\n- Balance Real: ${formatCurrency(totals.realBalance)}`;
+    const incomes = currentData.incomes.map(i => `- ${i.concept}: Esperado ${formatCurrency(i.expected)}, Real ${formatCurrency(i.real)}`).join('\n');
+    const bills = currentData.bills.map(b => `- ${b.concept}: Esperado ${formatCurrency(b.expected)}, Real ${formatCurrency(b.real)}, ${b.paid ? 'Pagado' : 'Pendiente'}`).join('\n');
+    const variable = variableCategoryTotals.map(c => `- ${c.name}: Presupuestado ${formatCurrency(c.expected)}, Gastado ${formatCurrency(c.spent)}`).join('\n');
+    const savings = currentData.savingGoals.map(s => `- ${s.concept}: Esperado ${formatCurrency(s.expected)}, Aportado ${formatCurrency(s.real)}`).join('\n');
+    
+    return `Eres un asesor financiero experto y amigable que habla español. Tu tono debe ser alentador y positivo.
+Analiza los siguientes datos del presupuesto de un usuario para el mes actual y proporciona un resumen claro y conciso de su situación financiera.
+Usa markdown para formatear tu respuesta con títulos, listas y negritas para que sea fácil de leer.
+Primero, ofrece un resumen general. Luego, destaca 2-3 puntos positivos (logros). Finalmente, identifica 2-3 áreas de mejora y ofrece sugerencias concretas y prácticas.
+No inventes datos. Basa tu análisis únicamente en la información proporcionada.
+
+Aquí están los datos del presupuesto (Moneda: ${currency}):
+
+**Resumen General:**
+${summary}
+
+**Detalle de Ingresos:**
+${incomes || 'No hay datos de ingresos.'}
+
+**Detalle de Gastos Fijos (Facturas):**
+${bills || 'No hay datos de gastos fijos.'}
+
+**Detalle de Gastos Variables (por categoría):**
+${variable || 'No hay datos de gastos variables.'}
+
+**Detalle de Metas de Ahorro:**
+${savings || 'No hay datos de metas de ahorro.'}
+
+Ahora, por favor, proporciona tu análisis.`.trim();
+  };
+
+  const handleOpenAssistant = async () => {
+      setIsAssistantOpen(true);
+      setIsAssistantLoading(true);
+      setConversation([]);
+      try {
+          const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+          const chat = ai.chats.create({ model: 'gemini-2.5-flash' });
+          setChatSession(chat);
+          const prompt = generateInitialPrompt();
+          const response = await chat.sendMessage({ message: prompt });
+          setConversation([{ role: 'model', content: response.text }]);
+      } catch (error) {
+          console.error("Error getting financial analysis:", error);
+          setConversation([{ role: 'model', content: t.initialAnalysisError }]);
+      } finally {
+          setIsAssistantLoading(false);
+      }
+  };
+
+  const handleSendMessage = async (message: string) => {
+      if (!chatSession || isAssistantLoading) return;
+      const userMessage: Message = { role: 'user', content: message };
+      setConversation(prev => [...prev, userMessage]);
+      setIsAssistantLoading(true);
+      try {
+          const response = await chatSession.sendMessage({ message });
+          const modelMessage: Message = { role: 'model', content: response.text };
+          setConversation(prev => [...prev, modelMessage]);
+      } catch (error) {
+          console.error("Error sending message:", error);
+          const errorMessage: Message = { role: 'model', content: t.analysisError };
+          setConversation(prev => [...prev, errorMessage]);
+      } finally {
+          setIsAssistantLoading(false);
+      }
+  };
 
   const months = ['DEMO', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -475,6 +668,8 @@ const App = () => {
     <div className="bg-gray-50 dark:bg-gray-900 min-h-screen font-sans text-gray-800 dark:text-gray-300">
         {modalState.isOpen && <EntryModal modalState={modalState} onClose={handleCloseModal} onSave={handleSave} categories={currentData.variableExpenseCategories.map(c => c.name)} t={t} />}
         {isSettingsOpen && <SettingsModal t={t} settings={{ language, currency, darkMode }} onUpdate={handleSettingsUpdate} onClose={() => setIsSettingsOpen(false)} />}
+        {isAssistantOpen && <FinancialAssistantModal isOpen={isAssistantOpen} onClose={() => setIsAssistantOpen(false)} conversation={conversation} isLoading={isAssistantLoading} onSendMessage={handleSendMessage} t={t} />}
+        
         <div className="container mx-auto p-4 md:p-8">
             <header className="flex justify-between items-center mb-8 flex-wrap gap-4">
                 <h1 className="text-4xl font-bold text-gray-700 dark:text-gray-200">{t.mainTitle}</h1>
@@ -496,7 +691,31 @@ const App = () => {
                 <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow"><h3 className="text-gray-500 dark:text-gray-400">{t.summaryVariable}</h3><p className="text-2xl font-semibold text-purple-600">{formatCurrency(totals.totalRealVariable)}</p><p className="text-sm text-gray-400 dark:text-gray-500">Budget: {formatCurrency(totals.totalExpectedVariable)}</p></div>
             </div>
 
-            <main className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-8">
+                <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4">{t.financialOverview}</h3>
+                {rechartsLoaded ? (() => {
+                    const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = (window as any).Recharts;
+                    return (
+                        <ResponsiveContainer width="100%" height={300}>
+                            <BarChart data={chartData} margin={{ top: 5, right: 20, left: 30, bottom: 5 }}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? "rgba(107, 114, 128, 0.3)" : "rgba(209, 213, 219, 0.5)"} />
+                                <XAxis dataKey="name" stroke={darkMode ? "#9ca3af" : "#4b5563"} />
+                                <YAxis tickFormatter={(value) => formatCurrency(value as number).replace(/(\.00|,00)/, '')} stroke={darkMode ? "#9ca3af" : "#4b5563"} width={80} />
+                                <Tooltip contentStyle={{ backgroundColor: darkMode ? '#374151' : '#ffffff', border: '1px solid', borderColor: darkMode ? '#4b5563' : '#e5e7eb', borderRadius: '0.5rem' }} cursor={{ fill: darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)' }} formatter={(value: number) => formatCurrency(value)} />
+                                <Legend />
+                                <Bar dataKey={t.planned} fill="#3b82f6" name={t.planned} radius={[4, 4, 0, 0]} />
+                                <Bar dataKey="Real" fill="#22c55e" name={t.thReal} radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    );
+                })() : (
+                    <div style={{ width: '100%', height: 300 }} className="flex justify-center items-center text-gray-500 dark:text-gray-400">
+                        Loading chart...
+                    </div>
+                )}
+            </div>
+
+            <main className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="space-y-8">
                     <Section title={t.sectionIncome} type="income" addLabel={t.addIncome}>
                         <table className="w-full text-left">
@@ -549,6 +768,15 @@ const App = () => {
                     </Section>
                 </div>
             </main>
+        </div>
+        <div className="fixed bottom-6 right-6 z-40">
+            <button
+                onClick={handleOpenAssistant}
+                className="bg-gradient-to-br from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-full p-4 shadow-lg transition-transform transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-900"
+                aria-label={t.financialAssistant}
+            >
+                <SparklesIcon />
+            </button>
         </div>
     </div>
   );

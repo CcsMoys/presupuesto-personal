@@ -64,3 +64,8 @@ export interface BudgetData {
 export interface AllBudgetData {
   [month: string]: BudgetData;
 }
+
+export interface Message {
+  role: 'user' | 'model';
+  content: string;
+}
