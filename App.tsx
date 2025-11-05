@@ -96,6 +96,10 @@ const translations = {
     q3: 'Summarize my financial health',
     initialAnalysisError: 'There was an error generating the initial analysis. Please try again.',
     analysisError: 'Sorry, I couldn\'t process your question. Please try again.',
+    filteredIncomeTitle: 'Income Details',
+    filteredExpensesTitle: 'Expense Details',
+    btnCloseDetails: 'Close Details',
+    dbErrorTitle: 'Database Connection Issue!',
   },
   es: {
     mainTitle: 'Presupuesto Mensual',
@@ -164,10 +168,20 @@ const translations = {
     q3: 'Resumen de mi salud financiera',
     initialAnalysisError: 'Hubo un error al generar el análisis inicial. Por favor, intenta de nuevo.',
     analysisError: 'Lo siento, no pude procesar tu pregunta. Intenta de nuevo.',
+    filteredIncomeTitle: 'Detalle de Ingresos',
+    filteredExpensesTitle: 'Detalle de Gastos',
+    btnCloseDetails: 'Cerrar Detalles',
+    dbErrorTitle: '¡Problema de Conexión con la Base de Datos!',
   }
 };
 
 type Language = 'en' | 'es';
+
+// Supabase configuration
+const supabaseUrl = 'https://zygykvomlmrgsdpxzmrv.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5Z3lrdm9tbG1yZ3NkcHh6bXJ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIzMTA2NDUsImV4cCI6MjA3Nzg4NjY0NX0.q-P9vw_a34vkJtKckJ6XAUxJjxXO6uWM_ueul5EnLr4';
+const supabase = (window as any).supabase.createClient(supabaseUrl, supabaseKey);
+
 
 const blankMonthData: BudgetData = {
   incomes: [],
@@ -185,6 +199,22 @@ const initialData: AllBudgetData = {
     variableExpenses: initialVariableExpenses,
     savingGoals: initialSavingGoals,
   }
+};
+
+const formatSupabaseError = (error: any): string => {
+    if (!error) return 'An unknown error occurred.';
+    if (typeof error === 'string') return error;
+    if (error.message) {
+        let msg = error.message;
+        if (error.details) msg += ` (${error.details})`;
+        if (error.hint) msg += ` Hint: ${error.hint}`;
+        return msg;
+    }
+    try {
+        return JSON.stringify(error);
+    } catch {
+        return 'Could not stringify the error object.';
+    }
 };
 
 const getDefaultFormData = (type: EntryType | null) => {
@@ -231,7 +261,7 @@ const EntryModal = ({ modalState, onClose, onSave, categories, t }: { modalState
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4 transition-opacity">
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md">
-                <div className="p-4 border-b dark:border-gray-700 flex justify-between items-center">
+                <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                     <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 capitalize">{title}</h2>
                     <button onClick={onClose} className="text-gray-500 hover:text-gray-800 dark:hover:text-gray-300">
                         <CloseIcon />
@@ -296,21 +326,21 @@ const SettingsModal = ({ t, settings, onUpdate, onClose }: { t: any, settings: a
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-sm">
-                <div className="p-4 border-b dark:border-gray-700 flex justify-between items-center">
+                <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                     <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200">{t.settings}</h2>
                     <button onClick={onClose} className="text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"><CloseIcon /></button>
                 </div>
                 <div className="p-6 space-y-6">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t.language}</label>
-                        <select value={settings.language} onChange={e => onUpdate('language', e.target.value)} className="w-full p-2 border rounded-md bg-white shadow-sm text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <select value={settings.language} onChange={e => onUpdate('language', e.target.value)} className="w-full p-2 border border-gray-300 rounded-md bg-white shadow-sm text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                             <option value="es">Español</option>
                             <option value="en">English</option>
                         </select>
                     </div>
                      <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t.currency}</label>
-                        <select value={settings.currency} onChange={e => onUpdate('currency', e.target.value)} className="w-full p-2 border rounded-md bg-white shadow-sm text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <select value={settings.currency} onChange={e => onUpdate('currency', e.target.value)} className="w-full p-2 border border-gray-300 rounded-md bg-white shadow-sm text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                             <option value="USD">{t.currencyUSD}</option>
                             <option value="EUR">{t.currencyEUR}</option>
                             <option value="BS">{t.currencyBS}</option>
@@ -358,7 +388,7 @@ const FinancialAssistantModal = ({ isOpen, onClose, conversation, isLoading, onS
     return (
         <div className={`fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4 transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl h-[80vh] flex flex-col">
-                <div className="p-4 border-b dark:border-gray-700 flex justify-between items-center">
+                <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                     <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                         <SparklesIcon /> {t.financialAssistant}
                     </h2>
@@ -396,14 +426,14 @@ const FinancialAssistantModal = ({ isOpen, onClose, conversation, isLoading, onS
                 </div>
                 
                 {!isLoading && conversation.length < 2 && (
-                    <div className="p-4 border-t dark:border-gray-700 flex flex-wrap gap-2 justify-center">
+                    <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex flex-wrap gap-2 justify-center">
                         <QuickQuestionButton question={t.q1} />
                         <QuickQuestionButton question={t.q2} />
                         <QuickQuestionButton question={t.q3} />
                     </div>
                 )}
 
-                <div className="p-4 border-t dark:border-gray-700">
+                <div className="p-4 border-t border-gray-200 dark:border-gray-700">
                     <div className="flex space-x-2">
                         <input
                             type="text"
@@ -423,7 +453,7 @@ const FinancialAssistantModal = ({ isOpen, onClose, conversation, isLoading, onS
 };
 
 const App = () => {
-  const [allData, setAllData] = useState<AllBudgetData>(initialData);
+  const [allData, setAllData] = useState<AllBudgetData>({});
   const [currentMonth, setCurrentMonth] = useState('DEMO');
   
   const [language, setLanguage] = useState<Language>('es');
@@ -438,43 +468,83 @@ const App = () => {
   const [conversation, setConversation] = useState<Message[]>([]);
   const [chatSession, setChatSession] = useState<Chat | null>(null);
 
-  const [rechartsLoaded, setRechartsLoaded] = useState(!!(window as any).Recharts);
+  const [rechartsLoaded, setRechartsLoaded] = useState(false);
+  const [chartFilter, setChartFilter] = useState<'Income' | 'Expenses' | null>(null);
+  const [dbError, setDbError] = useState<string | null>(null);
+  
+  const updateSupabase = useCallback(async (month: string, data: BudgetData) => {
+    setDbError(null);
+    const { error } = await supabase.from('budgets').upsert({ month, data }, { onConflict: 'month' });
+    if (error) {
+      console.error('Error updating Supabase:', error);
+      const detailedError = formatSupabaseError(error);
+      const friendlyMessage = `Could not save data. (Reason: ${detailedError}). Please check your Supabase configuration. It's likely that Row Level Security (RLS) is enabled without a policy to allow writing data.`;
+      setDbError(friendlyMessage);
+    }
+  }, []);
 
   useEffect(() => {
-    if (rechartsLoaded) return;
+    const fetchData = async () => {
+        setDbError(null);
+        const { data, error } = await supabase.from('budgets').select('*');
+        if (error) {
+            console.error('Error fetching data from Supabase:', error);
+            const detailedError = formatSupabaseError(error);
+            const friendlyMessage = `Could not load data. (Reason: ${detailedError}). Please check your Supabase configuration. It's likely that Row Level Security (RLS) is enabled on your 'budgets' table without a policy to allow access.`;
+            setDbError(friendlyMessage);
+            setAllData(initialData); // Fallback to initial demo data so the app is still usable
+            return;
+        }
+        
+        if (data && data.length > 0) {
+            const formattedData = data.reduce((acc, budget) => {
+                acc[budget.month] = budget.data;
+                return acc;
+            }, {});
+            setAllData(formattedData);
+        } else {
+            // No data in Supabase, initialize with demo and save it
+            setAllData(initialData);
+            await updateSupabase('DEMO', initialData['DEMO']);
+        }
+    };
+
+    fetchData();
+
+    const savedSettings = localStorage.getItem('budgetAppSettings');
+    if (savedSettings) {
+        try {
+            const { language, currency, darkMode, month } = JSON.parse(savedSettings);
+            setLanguage(language || 'es');
+            setCurrency(currency || 'USD');
+            setDarkMode(darkMode || false);
+            setCurrentMonth(month || 'DEMO');
+        } catch (e) {
+            console.error("Failed to parse settings from localStorage", e);
+        }
+    }
+  }, [updateSupabase]);
+
+  useEffect(() => {
+    // Save settings to localStorage, data is handled by Supabase
+    const settings = { language, currency, darkMode, month: currentMonth };
+    localStorage.setItem('budgetAppSettings', JSON.stringify(settings));
+  }, [language, currency, darkMode, currentMonth]);
+
+
+  useEffect(() => {
+    if ((window as any).Recharts && (window as any).Recharts.ResponsiveContainer) {
+      setRechartsLoaded(true);
+      return;
+    }
     const intervalId = setInterval(() => {
-        if ((window as any).Recharts) {
+        if ((window as any).Recharts && (window as any).Recharts.ResponsiveContainer) {
             setRechartsLoaded(true);
             clearInterval(intervalId);
         }
     }, 100);
     return () => clearInterval(intervalId);
-  }, [rechartsLoaded]);
-
-  useEffect(() => {
-    try {
-      const savedData = localStorage.getItem('budgetAppData');
-      if (savedData) setAllData(JSON.parse(savedData));
-
-      const savedSettings = localStorage.getItem('budgetAppSettings');
-      if (savedSettings) {
-        const { language, currency, darkMode, month } = JSON.parse(savedSettings);
-        setLanguage(language || 'es');
-        setCurrency(currency || 'USD');
-        setDarkMode(darkMode || false);
-        setCurrentMonth(month || 'DEMO');
-      }
-    } catch (error) {
-        console.error("Failed to parse from localStorage", error);
-        setAllData(initialData);
-    }
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem('budgetAppData', JSON.stringify(allData));
-    const settings = { language, currency, darkMode, month: currentMonth };
-    localStorage.setItem('budgetAppSettings', JSON.stringify(settings));
-  }, [allData, language, currency, darkMode, currentMonth]);
 
   useEffect(() => {
     if (darkMode) {
@@ -491,9 +561,12 @@ const App = () => {
   const handleMonthChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newMonth = e.target.value;
     if (!allData[newMonth]) {
-      setAllData(prev => ({...prev, [newMonth]: blankMonthData }));
+      const newAllData = {...allData, [newMonth]: blankMonthData };
+      setAllData(newAllData);
+      updateSupabase(newMonth, blankMonthData);
     }
     setCurrentMonth(newMonth);
+    setChartFilter(null);
   };
 
   const formatCurrency = useCallback((amount: number) => {
@@ -540,19 +613,21 @@ const App = () => {
   const handleSave = (formData: any) => {
     const { type, mode, data } = modalState;
     if (!type) return;
-    const id = mode === 'add' ? `${type}-${Date.now()}` : data!.id;
-    setAllData(prev => ({ ...prev, [currentMonth]: { ...(prev[currentMonth] || blankMonthData), [`${type}s`]: mode === 'add' ? [...prev[currentMonth][`${type}s`], { ...formData, id }] : prev[currentMonth][`${type}s`].map(i => i.id === id ? { ...formData, id } : i) } }));
-    
+
     setAllData(prevAllData => {
-        const newMonthData = { ...(prevAllData[currentMonth] || blankMonthData) };
+        const id = mode === 'add' ? `${type}-${Date.now()}` : data!.id;
         const newEntry = { ...formData, id };
+        const newMonthData = { ...(prevAllData[currentMonth] || blankMonthData) };
+
         switch (type) {
             case 'income': newMonthData.incomes = mode === 'add' ? [...newMonthData.incomes, newEntry] : newMonthData.incomes.map(i => i.id === id ? newEntry : i); break;
             case 'bill': newMonthData.bills = mode === 'add' ? [...newMonthData.bills, newEntry] : newMonthData.bills.map(b => b.id === id ? newEntry : b); break;
-            case 'variableCategory': newMonthData.variableExpenseCategories = mode === 'add' ? [...newMonthData.variableExpenseCategories, newEntry] : newMonthData.variableExpenseCategories.map(vc => vc.id === id ? newEntry : vc); break;
+            case 'variableCategory': newMonthData.variableExpenseCategories = mode === 'add' ? [...newMonthData.variableExpenseCategories, newEntry as VariableExpenseCategory] : newMonthData.variableExpenseCategories.map(vc => vc.id === id ? newEntry as VariableExpenseCategory : vc); break;
             case 'variableExpense': newMonthData.variableExpenses = mode === 'add' ? [...newMonthData.variableExpenses, newEntry] : newMonthData.variableExpenses.map(ve => ve.id === id ? newEntry : ve); break;
             case 'savingGoal': newMonthData.savingGoals = mode === 'add' ? [...newMonthData.savingGoals, newEntry] : newMonthData.savingGoals.map(sg => sg.id === id ? newEntry : sg); break;
         }
+
+        updateSupabase(currentMonth, newMonthData);
         return { ...prevAllData, [currentMonth]: newMonthData };
     });
     handleCloseModal();
@@ -569,6 +644,7 @@ const App = () => {
             case 'variableExpense': newMonthData.variableExpenses = newMonthData.variableExpenses.filter(ve => ve.id !== id); break;
             case 'savingGoal': newMonthData.savingGoals = newMonthData.savingGoals.filter(sg => sg.id !== id); break;
         }
+        updateSupabase(currentMonth, newMonthData);
         return { ...prevAllData, [currentMonth]: newMonthData };
     });
   };
@@ -579,20 +655,22 @@ const App = () => {
     if (key === 'darkMode') setDarkMode(value);
   };
   
-  const generateInitialPrompt = () => {
+  const getSystemInstruction = () => {
+    return `Eres un asesor financiero experto y amigable que habla español. Tu tono debe ser alentador y positivo.
+Analiza los datos del presupuesto de un usuario para el mes actual y proporciona un resumen claro y conciso de su situación financiera.
+Usa markdown para formatear tu respuesta con títulos, listas y negritas para que sea fácil de leer.
+Primero, ofrece un resumen general. Luego, destaca 2-3 puntos positivos (logros). Finalmente, identifica 2-3 áreas de mejora y ofrece sugerencias concretas y prácticas.
+No inventes datos. Basa tu análisis únicamente en la información que se te proporciona en el siguiente mensaje.`;
+  };
+
+  const getFinancialDataPrompt = () => {
     const summary = `- Ingresos Planificados: ${formatCurrency(totals.totalExpectedIncome)}\n- Ingresos Reales: ${formatCurrency(totals.totalRealIncome)}\n- Gastos Planificados: ${formatCurrency(totals.totalExpectedExpenses)}\n- Gastos Reales: ${formatCurrency(totals.totalRealExpenses)}\n- Balance Real: ${formatCurrency(totals.realBalance)}`;
     const incomes = currentData.incomes.map(i => `- ${i.concept}: Esperado ${formatCurrency(i.expected)}, Real ${formatCurrency(i.real)}`).join('\n');
     const bills = currentData.bills.map(b => `- ${b.concept}: Esperado ${formatCurrency(b.expected)}, Real ${formatCurrency(b.real)}, ${b.paid ? 'Pagado' : 'Pendiente'}`).join('\n');
     const variable = variableCategoryTotals.map(c => `- ${c.name}: Presupuestado ${formatCurrency(c.expected)}, Gastado ${formatCurrency(c.spent)}`).join('\n');
     const savings = currentData.savingGoals.map(s => `- ${s.concept}: Esperado ${formatCurrency(s.expected)}, Aportado ${formatCurrency(s.real)}`).join('\n');
     
-    return `Eres un asesor financiero experto y amigable que habla español. Tu tono debe ser alentador y positivo.
-Analiza los siguientes datos del presupuesto de un usuario para el mes actual y proporciona un resumen claro y conciso de su situación financiera.
-Usa markdown para formatear tu respuesta con títulos, listas y negritas para que sea fácil de leer.
-Primero, ofrece un resumen general. Luego, destaca 2-3 puntos positivos (logros). Finalmente, identifica 2-3 áreas de mejora y ofrece sugerencias concretas y prácticas.
-No inventes datos. Basa tu análisis únicamente en la información proporcionada.
-
-Aquí están los datos del presupuesto (Moneda: ${currency}):
+    return `Aquí están mis datos del presupuesto (Moneda: ${currency}):
 
 **Resumen General:**
 ${summary}
@@ -618,10 +696,16 @@ Ahora, por favor, proporciona tu análisis.`.trim();
       setConversation([]);
       try {
           const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-          const chat = ai.chats.create({ model: 'gemini-2.5-flash' });
+          const chat = ai.chats.create({
+              model: 'gemini-2.5-flash',
+              config: {
+                systemInstruction: getSystemInstruction(),
+              }
+          });
           setChatSession(chat);
-          const prompt = generateInitialPrompt();
-          const response = await chat.sendMessage({ message: prompt });
+          
+          const response = await chat.sendMessage({ message: getFinancialDataPrompt() });
+          
           setConversation([{ role: 'model', content: response.text }]);
       } catch (error) {
           console.error("Error getting financial analysis:", error);
@@ -649,6 +733,78 @@ Ahora, por favor, proporciona tu análisis.`.trim();
       }
   };
 
+  const handleBarClick = (data: any) => {
+    if (data && data.activeLabel) {
+      let newFilter: 'Income' | 'Expenses' | null = null;
+      if (data.activeLabel === t.summaryIncome) {
+        newFilter = 'Income';
+      } else if (data.activeLabel === t.summaryExpenses) {
+        newFilter = 'Expenses';
+      }
+      
+      if (newFilter) {
+          setChartFilter(currentFilter => currentFilter === newFilter ? null : newFilter);
+      }
+    }
+  };
+
+  const renderFilteredTransactions = () => {
+    if (!chartFilter) return null;
+
+    let title = '';
+    let content: React.ReactNode = null;
+
+    if (chartFilter === 'Income') {
+        title = t.filteredIncomeTitle;
+        content = (
+            <table className="w-full text-left">
+                <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thExpected}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thReal}</th></tr></thead>
+                <tbody>{currentData.incomes.map(i => <tr key={i.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{i.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(i.expected)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(i.real)}</td></tr>)}</tbody>
+            </table>
+        );
+    } else {
+        title = t.filteredExpensesTitle;
+        content = (
+            <div className="space-y-6">
+                 <div>
+                    <h4 className="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-2">{t.sectionBills}</h4>
+                    <table className="w-full text-left">
+                        <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thDue}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thAmount}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thPaid}</th></tr></thead>
+                        <tbody>{currentData.bills.map(b => <tr key={b.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{b.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{b.dueDate.substring(5)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(b.real || b.expected)}</td><td className="p-2"><input type="checkbox" checked={b.paid} readOnly className="h-4 w-4" /></td></tr>)}</tbody>
+                    </table>
+                 </div>
+                 <div>
+                    <h4 className="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-2">{t.sectionVariable}</h4>
+                    <table className="w-full text-left text-sm">
+                         <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thDate}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thCategory}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400 text-right">{t.thAmount}</th></tr></thead>
+                         <tbody>{currentData.variableExpenses.map(v => <tr key={v.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-1 text-gray-800 dark:text-gray-300">{v.date.substring(5)}</td><td className="p-1 text-gray-800 dark:text-gray-300">{v.concept}</td><td className="p-1 text-gray-500 dark:text-gray-400">{v.category}</td><td className="p-1 text-right font-mono text-gray-800 dark:text-gray-300">{formatCurrency(v.amount)}</td></tr>)}</tbody>
+                    </table>
+                 </div>
+                 <div>
+                    <h4 className="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-2">{t.sectionSavings}</h4>
+                     <table className="w-full text-left">
+                         <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thExpected}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thContributed}</th></tr></thead>
+                         <tbody>{currentData.savingGoals.map(s => <tr key={s.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{s.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(s.expected)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(s.real)}</td></tr>)}</tbody>
+                    </table>
+                 </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mt-8">
+            <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-200">{title}</h3>
+                <button onClick={() => setChartFilter(null)} className="flex items-center space-x-2 px-3 py-1.5 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-200 dark:hover:bg-gray-500 transition-colors text-sm">
+                    <CloseIcon />
+                    <span>{t.btnCloseDetails}</span>
+                </button>
+            </div>
+            {content}
+        </div>
+    );
+  };
+
   const months = ['DEMO', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
   const Section = ({ title, type, children, onAdd, addLabel = "Add" }: { title: string; type?: EntryType; children?: React.ReactNode; onAdd?: () => void; addLabel?: string; }) => (
@@ -671,12 +827,18 @@ Ahora, por favor, proporciona tu análisis.`.trim();
         {isAssistantOpen && <FinancialAssistantModal isOpen={isAssistantOpen} onClose={() => setIsAssistantOpen(false)} conversation={conversation} isLoading={isAssistantLoading} onSendMessage={handleSendMessage} t={t} />}
         
         <div className="container mx-auto p-4 md:p-8">
+            {dbError && (
+                <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg relative mb-6" role="alert">
+                    <strong className="font-bold">{t.dbErrorTitle}</strong>
+                    <p className="block sm:inline mt-1 sm:mt-0 sm:ml-2">{dbError}</p>
+                </div>
+            )}
             <header className="flex justify-between items-center mb-8 flex-wrap gap-4">
                 <h1 className="text-4xl font-bold text-gray-700 dark:text-gray-200">{t.mainTitle}</h1>
                 <div className="flex items-center space-x-4">
                     <div className="flex items-center space-x-2">
                         <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t.month}:</label>
-                        <select value={currentMonth} onChange={handleMonthChange} className="p-2 border rounded-md bg-white shadow-sm text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <select value={currentMonth} onChange={handleMonthChange} className="p-2 border border-gray-300 rounded-md bg-white shadow-sm text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                             {months.map(m => <option key={m} value={m}>{m}</option>)}
                         </select>
                     </div>
@@ -697,7 +859,7 @@ Ahora, por favor, proporciona tu análisis.`.trim();
                     const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = (window as any).Recharts;
                     return (
                         <ResponsiveContainer width="100%" height={300}>
-                            <BarChart data={chartData} margin={{ top: 5, right: 20, left: 30, bottom: 5 }}>
+                            <BarChart data={chartData} margin={{ top: 5, right: 20, left: 30, bottom: 5 }} onClick={handleBarClick}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? "rgba(107, 114, 128, 0.3)" : "rgba(209, 213, 219, 0.5)"} />
                                 <XAxis dataKey="name" stroke={darkMode ? "#9ca3af" : "#4b5563"} />
                                 <YAxis tickFormatter={(value) => formatCurrency(value as number).replace(/(\.00|,00)/, '')} stroke={darkMode ? "#9ca3af" : "#4b5563"} width={80} />
@@ -713,20 +875,21 @@ Ahora, por favor, proporciona tu análisis.`.trim();
                         Loading chart...
                     </div>
                 )}
+                {renderFilteredTransactions()}
             </div>
 
             <main className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="space-y-8">
                     <Section title={t.sectionIncome} type="income" addLabel={t.addIncome}>
                         <table className="w-full text-left">
-                            <thead><tr className="border-b dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thExpected}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thReal}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
-                            <tbody>{currentData.incomes.map(i => <tr key={i.id} className="border-b dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{i.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(i.expected)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(i.real)}</td><td className="p-2 flex space-x-2"><button onClick={()=>handleOpenModal('income', 'edit', i)} className="text-blue-500 hover:text-blue-700"><EditIcon /></button><button onClick={()=>handleDelete('income', i.id)} className="text-red-500 hover:text-red-700"><TrashIcon /></button></td></tr>)}</tbody>
+                            <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thExpected}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thReal}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
+                            <tbody>{currentData.incomes.map(i => <tr key={i.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{i.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(i.expected)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(i.real)}</td><td className="p-2 flex space-x-2"><button onClick={()=>handleOpenModal('income', 'edit', i)} className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"><EditIcon /></button><button onClick={()=>handleDelete('income', i.id)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"><TrashIcon /></button></td></tr>)}</tbody>
                         </table>
                     </Section>
                     <Section title={t.sectionBills} type="bill" addLabel={t.addBill}>
                         <table className="w-full text-left">
-                            <thead><tr className="border-b dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thDue}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thAmount}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thPaid}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
-                            <tbody>{currentData.bills.map(b => <tr key={b.id} className="border-b dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{b.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{b.dueDate.substring(5)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(b.real || b.expected)}</td><td className="p-2"><input type="checkbox" checked={b.paid} readOnly className="h-4 w-4" /></td><td className="p-2 flex space-x-2"><button onClick={()=>handleOpenModal('bill', 'edit', b)} className="text-blue-500 hover:text-blue-700"><EditIcon /></button><button onClick={()=>handleDelete('bill', b.id)} className="text-red-500 hover:text-red-700"><TrashIcon /></button></td></tr>)}</tbody>
+                            <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thDue}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thAmount}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thPaid}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
+                            <tbody>{currentData.bills.map(b => <tr key={b.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{b.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{b.dueDate.substring(5)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(b.real || b.expected)}</td><td className="p-2"><input type="checkbox" checked={b.paid} readOnly className="h-4 w-4" /></td><td className="p-2 flex space-x-2"><button onClick={()=>handleOpenModal('bill', 'edit', b)} className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"><EditIcon /></button><button onClick={()=>handleDelete('bill', b.id)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"><TrashIcon /></button></td></tr>)}</tbody>
                         </table>
                     </Section>
                 </div>
@@ -735,7 +898,7 @@ Ahora, por favor, proporciona tu análisis.`.trim();
                      <Section title={t.sectionVariable}>
                         <div className="flex justify-between items-center mb-2">
                              <h3 className="text-lg font-semibold text-gray-600 dark:text-gray-300">{t.variableCategoriesTitle}</h3>
-                             <button onClick={() => handleOpenModal('variableCategory', 'add')} className="text-sm text-blue-600 hover:underline">{t.manageCategories}</button>
+                             <button onClick={() => handleOpenModal('variableCategory', 'add')} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{t.manageCategories}</button>
                         </div>
                         <div className="space-y-3 mb-6">
                             {variableCategoryTotals.map(cat => {
@@ -755,15 +918,15 @@ Ahora, por favor, proporciona tu análisis.`.trim();
                              <button onClick={() => handleOpenModal('variableExpense', 'add')} className="flex items-center space-x-1 px-2 py-1 bg-purple-500 text-white rounded-md hover:bg-purple-600 transition-colors text-xs"><PlusIcon/><span>{t.modalAdd}</span></button>
                         </div>
                         <table className="w-full text-left text-sm">
-                             <thead><tr className="border-b dark:border-gray-700"><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thDate}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thCategory}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400 text-right">{t.thAmount}</th><th className="p-1 text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
-                             <tbody>{currentData.variableExpenses.map(v => <tr key={v.id} className="border-b dark:border-gray-700"><td className="p-1 text-gray-800 dark:text-gray-300">{v.date.substring(5)}</td><td className="p-1 text-gray-800 dark:text-gray-300">{v.concept}</td><td className="p-1 text-gray-500 dark:text-gray-400">{v.category}</td><td className="p-1 text-right font-mono text-gray-800 dark:text-gray-300">{formatCurrency(v.amount)}</td><td className="p-1 flex space-x-1"><button onClick={()=>handleOpenModal('variableExpense', 'edit', v)} className="text-blue-500 hover:text-blue-700"><EditIcon /></button><button onClick={()=>handleDelete('variableExpense', v.id)} className="text-red-500 hover:text-red-700"><TrashIcon /></button></td></tr>)}</tbody>
+                             <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thDate}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400">{t.thCategory}</th><th className="p-1 font-semibold text-gray-600 dark:text-gray-400 text-right">{t.thAmount}</th><th className="p-1 text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
+                             <tbody>{currentData.variableExpenses.map(v => <tr key={v.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-1 text-gray-800 dark:text-gray-300">{v.date.substring(5)}</td><td className="p-1 text-gray-800 dark:text-gray-300">{v.concept}</td><td className="p-1 text-gray-500 dark:text-gray-400">{v.category}</td><td className="p-1 text-right font-mono text-gray-800 dark:text-gray-300">{formatCurrency(v.amount)}</td><td className="p-1 flex space-x-1"><button onClick={()=>handleOpenModal('variableExpense', 'edit', v)} className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"><EditIcon /></button><button onClick={()=>handleDelete('variableExpense', v.id)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"><TrashIcon /></button></td></tr>)}</tbody>
                         </table>
                     </Section>
 
                     <Section title={t.sectionSavings} type="savingGoal" addLabel={t.addSavingGoal}>
                         <table className="w-full text-left">
-                             <thead><tr className="border-b dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thExpected}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thContributed}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
-                             <tbody>{currentData.savingGoals.map(s => <tr key={s.id} className="border-b dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{s.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(s.expected)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(s.real)}</td><td className="p-2 flex space-x-2"><button onClick={()=>handleOpenModal('savingGoal', 'edit', s)} className="text-blue-500 hover:text-blue-700"><EditIcon /></button><button onClick={()=>handleDelete('savingGoal', s.id)} className="text-red-500 hover:text-red-700"><TrashIcon /></button></td></tr>)}</tbody>
+                             <thead><tr className="border-b border-gray-200 dark:border-gray-700"><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thConcept}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thExpected}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thContributed}</th><th className="p-2 font-semibold text-gray-600 dark:text-gray-400">{t.thActions}</th></tr></thead>
+                             <tbody>{currentData.savingGoals.map(s => <tr key={s.id} className="border-b border-gray-200 dark:border-gray-700"><td className="p-2 text-gray-800 dark:text-gray-300">{s.concept}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(s.expected)}</td><td className="p-2 text-gray-800 dark:text-gray-300">{formatCurrency(s.real)}</td><td className="p-2 flex space-x-2"><button onClick={()=>handleOpenModal('savingGoal', 'edit', s)} className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"><EditIcon /></button><button onClick={()=>handleDelete('savingGoal', s.id)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"><TrashIcon /></button></td></tr>)}</tbody>
                         </table>
                     </Section>
                 </div>
