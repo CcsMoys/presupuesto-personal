@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { GoogleGenAI, Chat } from "@google/genai";
 import {
@@ -26,6 +27,10 @@ import {
   CloseIcon,
   SettingsIcon,
   SparklesIcon,
+  IncomeIcon,
+  BillIcon,
+  ExpenseIcon,
+  SavingIcon,
 } from './constants';
 
 const translations = {
@@ -203,17 +208,32 @@ const initialData: AllBudgetData = {
 
 const formatSupabaseError = (error: any): string => {
     if (!error) return 'An unknown error occurred.';
-    if (typeof error === 'string') return error;
-    if (error.message) {
+
+    // Handle standard Error objects, which don't stringify well
+    if (error instanceof Error) {
         let msg = error.message;
-        if (error.details) msg += ` (${error.details})`;
-        if (error.hint) msg += ` Hint: ${error.hint}`;
+        // Check for Supabase-specific properties attached to the error
+        if ((error as any).details) msg += `\n\nDetails: ${(error as any).details}`;
+        if ((error as any).hint) msg += `\n\nHint: ${(error as any).hint}`;
         return msg;
     }
+
+    if (typeof error === 'string') return error;
+
+    // Handle plain objects that might be errors from Supabase
+    if (typeof error === 'object' && error.message) {
+        let msg = error.message;
+        if (error.details) msg += `\n\nDetails: ${error.details}`;
+        if (error.hint) msg += `\n\nHint: ${error.hint}`;
+        return msg;
+    }
+
+    // Last resort
     try {
-        return JSON.stringify(error);
+        const str = JSON.stringify(error);
+        return str === '{}' ? 'Received an empty error object. Check the console for details.' : str;
     } catch {
-        return 'Could not stringify the error object.';
+        return 'Could not process the error object. Please check the console.';
     }
 };
 
@@ -452,6 +472,52 @@ const FinancialAssistantModal = ({ isOpen, onClose, conversation, isLoading, onS
     );
 };
 
+const QuickAddFAB = ({ onAdd, t }: { onAdd: (type: EntryType) => void, t: any }) => {
+    const [isOpen, setIsOpen] = useState(false);
+
+    // FIX: Replaced JSX.Element with React.ReactNode to resolve namespace issue.
+    const buttons: { type: EntryType; label: string; icon: React.ReactNode; color: string; }[] = [
+        { type: 'income', label: t.addIncome, icon: <IncomeIcon />, color: 'bg-green-500 hover:bg-green-600' },
+        { type: 'bill', label: t.addBill, icon: <BillIcon />, color: 'bg-orange-500 hover:bg-orange-600' },
+        { type: 'variableExpense', label: t.addTransaction, icon: <ExpenseIcon />, color: 'bg-purple-500 hover:bg-purple-600' },
+        { type: 'savingGoal', label: t.addSavingGoal, icon: <SavingIcon />, color: 'bg-blue-500 hover:bg-blue-600' },
+    ];
+
+    return (
+        <div className="relative flex flex-col items-center">
+            {isOpen && (
+                <div className="flex flex-col items-center space-y-3 mb-3">
+                    {buttons.map((btn, index) => (
+                       <div key={btn.type} className="group relative">
+                            <button
+                                onClick={() => { onAdd(btn.type); setIsOpen(false); }}
+                                aria-label={btn.label}
+                                className={`w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center transition-all duration-300 ease-in-out ${btn.color} transform opacity-0 translate-y-4 animate-fab-open`}
+                                style={{ animationDelay: `${(buttons.length - 1 - index) * 50}ms` }}
+                            >
+                                {btn.icon}
+                            </button>
+                            <span className="absolute right-14 top-1/2 -translate-y-1/2 bg-gray-700 text-white text-xs rounded py-1 px-2 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                {btn.label}
+                            </span>
+                       </div>
+                    )).reverse()}
+                </div>
+            )}
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-16 h-16 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-xl flex items-center justify-center transition-transform transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-900"
+                aria-label="Add new entry"
+                aria-expanded={isOpen}
+            >
+               <div className={`transform transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
+                   <PlusIcon />
+               </div>
+            </button>
+        </div>
+    );
+};
+
 const App = () => {
   const [allData, setAllData] = useState<AllBudgetData>({});
   const [currentMonth, setCurrentMonth] = useState('DEMO');
@@ -478,7 +544,12 @@ const App = () => {
     if (error) {
       console.error('Error updating Supabase:', error);
       const detailedError = formatSupabaseError(error);
-      const friendlyMessage = `Could not save data. (Reason: ${detailedError}). Please check your Supabase configuration. It's likely that Row Level Security (RLS) is enabled without a policy to allow writing data.`;
+      let friendlyMessage;
+      if (detailedError.toLowerCase().includes('failed to fetch')) {
+        friendlyMessage = `Could not save data due to a network error. Please check your CORS settings in Supabase.`;
+      } else {
+        friendlyMessage = `Could not save data. (Reason: ${detailedError}). Please check your Row Level Security (RLS) policies to ensure write access is allowed.`;
+      }
       setDbError(friendlyMessage);
     }
   }, []);
@@ -490,7 +561,14 @@ const App = () => {
         if (error) {
             console.error('Error fetching data from Supabase:', error);
             const detailedError = formatSupabaseError(error);
-            const friendlyMessage = `Could not load data. (Reason: ${detailedError}). Please check your Supabase configuration. It's likely that Row Level Security (RLS) is enabled on your 'budgets' table without a policy to allow access.`;
+            let friendlyMessage;
+            if (detailedError.toLowerCase().includes('failed to fetch')) {
+                friendlyMessage = `Could not connect to the database. This is commonly a CORS (Cross-Origin Resource Sharing) issue. 
+                
+To resolve this, please visit your Supabase project's dashboard, go to the **API Settings** page, and add the following URL to your **CORS Origins** configuration: \`${window.location.origin}\``;
+            } else {
+                friendlyMessage = `Could not load data. (Reason: ${detailedError}). This might be due to Row Level Security (RLS) on your 'budgets' table. Please ensure you have a policy that allows read access.`;
+            }
             setDbError(friendlyMessage);
             setAllData(initialData); // Fallback to initial demo data so the app is still usable
             return;
@@ -830,7 +908,7 @@ Ahora, por favor, proporciona tu análisis.`.trim();
             {dbError && (
                 <div className="bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg relative mb-6" role="alert">
                     <strong className="font-bold">{t.dbErrorTitle}</strong>
-                    <p className="block sm:inline mt-1 sm:mt-0 sm:ml-2">{dbError}</p>
+                    <p className="block sm:inline mt-1 sm:mt-0 sm:ml-2 whitespace-pre-wrap">{dbError}</p>
                 </div>
             )}
             <header className="flex justify-between items-center mb-8 flex-wrap gap-4">
@@ -932,14 +1010,15 @@ Ahora, por favor, proporciona tu análisis.`.trim();
                 </div>
             </main>
         </div>
-        <div className="fixed bottom-6 right-6 z-40">
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col-reverse items-center space-y-4 space-y-reverse">
             <button
                 onClick={handleOpenAssistant}
-                className="bg-gradient-to-br from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-full p-4 shadow-lg transition-transform transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-900"
+                className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-full p-4 shadow-lg transition-transform transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-900 flex items-center justify-center"
                 aria-label={t.financialAssistant}
             >
                 <SparklesIcon />
             </button>
+            <QuickAddFAB onAdd={(type) => handleOpenModal(type, 'add')} t={t} />
         </div>
     </div>
   );
