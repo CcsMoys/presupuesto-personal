@@ -1,6 +1,7 @@
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { GoogleGenAI, Chat } from "@google/genai";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import {
   Income,
   Bill,
@@ -534,7 +535,6 @@ const App = () => {
   const [conversation, setConversation] = useState<Message[]>([]);
   const [chatSession, setChatSession] = useState<Chat | null>(null);
 
-  const [rechartsLoaded, setRechartsLoaded] = useState(false);
   const [chartFilter, setChartFilter] = useState<'Income' | 'Expenses' | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   
@@ -608,21 +608,6 @@ To resolve this, please visit your Supabase project's dashboard, go to the **API
     const settings = { language, currency, darkMode, month: currentMonth };
     localStorage.setItem('budgetAppSettings', JSON.stringify(settings));
   }, [language, currency, darkMode, currentMonth]);
-
-
-  useEffect(() => {
-    if ((window as any).Recharts && (window as any).Recharts.ResponsiveContainer) {
-      setRechartsLoaded(true);
-      return;
-    }
-    const intervalId = setInterval(() => {
-        if ((window as any).Recharts && (window as any).Recharts.ResponsiveContainer) {
-            setRechartsLoaded(true);
-            clearInterval(intervalId);
-        }
-    }, 100);
-    return () => clearInterval(intervalId);
-  }, []);
 
   useEffect(() => {
     if (darkMode) {
@@ -700,7 +685,7 @@ To resolve this, please visit your Supabase project's dashboard, go to the **API
         switch (type) {
             case 'income': newMonthData.incomes = mode === 'add' ? [...newMonthData.incomes, newEntry] : newMonthData.incomes.map(i => i.id === id ? newEntry : i); break;
             case 'bill': newMonthData.bills = mode === 'add' ? [...newMonthData.bills, newEntry] : newMonthData.bills.map(b => b.id === id ? newEntry : b); break;
-            case 'variableCategory': newMonthData.variableExpenseCategories = mode === 'add' ? [...newMonthData.variableExpenseCategories, newEntry as VariableExpenseCategory] : newMonthData.variableExpenseCategories.map(vc => vc.id === id ? newEntry as VariableExpenseCategory : vc); break;
+            case 'variableCategory': newMonthData.variableExpenseCategories = mode === 'add' ? [...newMonthData.variableExpenseCategories, newEntry as VariableExpenseCategory] : newMonthData.variableExpenseCategories.map(vc => vc.id === id ? newEntry : vc); break;
             case 'variableExpense': newMonthData.variableExpenses = mode === 'add' ? [...newMonthData.variableExpenses, newEntry] : newMonthData.variableExpenses.map(ve => ve.id === id ? newEntry : ve); break;
             case 'savingGoal': newMonthData.savingGoals = mode === 'add' ? [...newMonthData.savingGoals, newEntry] : newMonthData.savingGoals.map(sg => sg.id === id ? newEntry : sg); break;
         }
@@ -933,26 +918,17 @@ Ahora, por favor, proporciona tu análisis.`.trim();
 
             <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-8">
                 <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4">{t.financialOverview}</h3>
-                {rechartsLoaded ? (() => {
-                    const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = (window as any).Recharts;
-                    return (
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart data={chartData} margin={{ top: 5, right: 20, left: 30, bottom: 5 }} onClick={handleBarClick}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? "rgba(107, 114, 128, 0.3)" : "rgba(209, 213, 219, 0.5)"} />
-                                <XAxis dataKey="name" stroke={darkMode ? "#9ca3af" : "#4b5563"} />
-                                <YAxis tickFormatter={(value) => formatCurrency(value as number).replace(/(\.00|,00)/, '')} stroke={darkMode ? "#9ca3af" : "#4b5563"} width={80} />
-                                <Tooltip contentStyle={{ backgroundColor: darkMode ? '#374151' : '#ffffff', border: '1px solid', borderColor: darkMode ? '#4b5563' : '#e5e7eb', borderRadius: '0.5rem' }} cursor={{ fill: darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)' }} formatter={(value: number) => formatCurrency(value)} />
-                                <Legend />
-                                <Bar dataKey={t.planned} fill="#3b82f6" name={t.planned} radius={[4, 4, 0, 0]} />
-                                <Bar dataKey="Real" fill="#22c55e" name={t.thReal} radius={[4, 4, 0, 0]} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    );
-                })() : (
-                    <div style={{ width: '100%', height: 300 }} className="flex justify-center items-center text-gray-500 dark:text-gray-400">
-                        Loading chart...
-                    </div>
-                )}
+                <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={chartData} margin={{ top: 5, right: 20, left: 30, bottom: 5 }} onClick={handleBarClick}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? "rgba(107, 114, 128, 0.3)" : "rgba(209, 213, 219, 0.5)"} />
+                        <XAxis dataKey="name" stroke={darkMode ? "#9ca3af" : "#4b5563"} />
+                        <YAxis tickFormatter={(value) => formatCurrency(value as number).replace(/(\.00|,00)/, '')} stroke={darkMode ? "#9ca3af" : "#4b5563"} width={80} />
+                        <Tooltip contentStyle={{ backgroundColor: darkMode ? '#374151' : '#ffffff', border: '1px solid', borderColor: darkMode ? '#4b5563' : '#e5e7eb', borderRadius: '0.5rem' }} cursor={{ fill: darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)' }} formatter={(value: number) => formatCurrency(value)} />
+                        <Legend />
+                        <Bar dataKey={t.planned} fill="#3b82f6" name={t.planned} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Real" fill="#22c55e" name={t.thReal} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                </ResponsiveContainer>
                 {renderFilteredTransactions()}
             </div>
 
